@@ -56,8 +56,8 @@ class SnapshotInput(BaseModel):
     closed: StrictBool
 
     @field_validator("assignable")
-    @classmethod
-    def _unique_assignable(cls, value: list[str]) -> list[str]:
+    @staticmethod
+    def _unique_assignable(value: list[str]) -> list[str]:
         if len(set(value)) != len(value):
             raise ValueError("must not contain duplicate entries")
         return value
@@ -81,8 +81,8 @@ class DispatchPreviewRequest(BaseModel):
     proposal: ProposalInput
 
     @field_validator("simulated")
-    @classmethod
-    def _require_simulated_input(cls, value: bool) -> bool:
+    @staticmethod
+    def _require_simulated_input(value: bool) -> bool:
         if value is not True:
             raise ValueError("must be true; only simulated input is accepted")
         return value

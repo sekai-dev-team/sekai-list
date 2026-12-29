@@ -68,8 +68,8 @@ class AgentChatIn(BaseModel):
     view: str | None = None
 
     @field_validator("message")
-    @classmethod
-    def _message(cls, value: str) -> str:
+    @staticmethod
+    def _message(value: str) -> str:
         value = value.strip()
         if (
             not value
@@ -80,8 +80,8 @@ class AgentChatIn(BaseModel):
         return value
 
     @field_validator("today")
-    @classmethod
-    def _today(cls, value: str | None) -> str | None:
+    @staticmethod
+    def _today(value: str | None) -> str | None:
         if not value:
             return None
         if (
@@ -108,8 +108,8 @@ class SessionCreateIn(BaseModel):
     title: str | None = None
 
     @field_validator("title")
-    @classmethod
-    def _title(cls, value: str | None) -> str | None:
+    @staticmethod
+    def _title(value: str | None) -> str | None:
         if value is None:
             return None
         value = value.strip()
