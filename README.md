@@ -1,0 +1,27 @@
+# Sekai List
+
+面向手机的 Linear 增强前端。Vue 3 PWA 支持自定义底栏、标签筛选、任务关系、象限和进度分析。FastAPI 处理账号绑定、Linear 请求与可选的 Agent 对话。Agent 通过官方 Linear MCP 使用限定工具，SSE 按运行 ID 续传。
+
+## 开发
+
+在 Linux 上准备 Python 3.14.4（含 venv 和 pip）、Node 26.14.0、npm 12.2.3。根目录执行 `./run setup` 安装锁定依赖及 Chromium。缺少浏览器系统库时运行 `frontend/node_modules/.bin/playwright install-deps chromium`。首次验证执行 `./run verify`。模拟环境无需凭据。
+
+另开两个终端从根目录启动本地应用。
+
+```sh
+cd backend && ../.venv/bin/uvicorn app.main:app --host 127.0.0.1
+```
+
+```sh
+cd frontend && npm run dev -- --host 127.0.0.1
+```
+
+打开 http://127.0.0.1:5173 。连接 Linear 前可复制 backend/.env.example 为 backend/.env 并限定工作区。首次选择「创建并绑定」，使用独立测试工作区。界面操作会真实修改远端任务。不要将开发服务器暴露到公网。可选 Agent 需要兼容接口地址、模型和密钥，启用前确认允许向该服务发送任务内容。账号库和加密密钥须成对保管，对话库也可能含任务内容。禁止将这些文件加入版本库。
+
+## 验证与维护
+
+- `./run check` 检查 Vue/TS 类型、ESLint、Prettier、Vite 与 Service Worker 构建、Ruff 和 mypy。
+- `./run test` 执行 Node 单测与离线 Python API 契约测试。c8 对 src 下 TS 的行、分支、函数门槛分别为 53.7%、78%、50.7%，不统计 Vue 模板。coverage.py 对 app 行覆盖要求 89.65%。报告位于 frontend/coverage/lcov.info 和 backend/coverage.xml。
+- `./run e2e` 用 Chromium 拦截 API，验证登录和手机视图换位。后端测试另用临时目录、模拟 Linear/MCP 与 SSE，不接入线上账号。
+- `./run health` 用 Knip 检查文件和依赖，Vulture 检查高置信度死代码，jscpd 限制源代码重复率在 1% 以内。dependency-cruiser 禁止循环和领域层反向引用界面，import-linter 禁止适配器依赖路由。
+- `./run verify` 串行运行上述四组。push 和 PR 执行同样检查并保存覆盖率报告。每周在独立分支检查依赖更新，重建锁后从干净环境复验。每月复核覆盖率基线、重复代码和临时库恢复测试。回滚代码用 git revert，远端任务写入需另行核对。

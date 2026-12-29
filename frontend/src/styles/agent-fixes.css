@@ -1,0 +1,53 @@
+/* The workspace button shows its full name; only when the header truly runs out of room does its large shrink weight yield space before the view title and tools. */
+header.between {
+  min-width: 0;
+}
+header.between > .tools {
+  flex: none;
+}
+.spaceBtn {
+  flex: 0 1000 auto;
+  min-width: 28px;
+  overflow: hidden;
+}
+.spaceName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spaceBtn svg {
+  flex: none;
+}
+header.between > h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+header.between > h1 > button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+header.between > h1 .title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#feedback:not(:empty) {
+  color: var(--dim, #69747a);
+}
+#feedback[data-status='error'] {
+  color: #bd4d48;
+}
+@media (max-width: 340px) {
+  .spaceBtn {
+    padding: 0 3px;
+    gap: 2px;
+    font-size: 12px;
+  }
+}

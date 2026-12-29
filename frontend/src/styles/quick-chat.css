@@ -1,0 +1,279 @@
+/* Quick Agent conversation opened from the floating dialog button. */
+dialog.launcher.quickChat {
+  width: min(560px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    0 22px 80px rgba(17, 19, 36, 0.28),
+    0 4px 18px rgba(17, 19, 36, 0.12);
+}
+dialog.launcher.quickChat::backdrop {
+  background: rgba(22, 24, 38, 0.28);
+  backdrop-filter: blur(4px);
+}
+.quickChatBody {
+  display: flex;
+  max-height: calc(100dvh - 24px);
+  flex-direction: column;
+  color: #2a2b35;
+}
+.quickChatHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 10px 18px;
+  border-bottom: 1px solid #eef0f4;
+  background: rgba(255, 255, 255, 0.96);
+}
+.quickChatTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #292b37;
+  font-size: 14px;
+  font-weight: 650;
+}
+.quickChatClose {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  color: #6b6e7d;
+}
+.quickChatClose:hover {
+  background: #f3f4f8;
+}
+.quickLiveDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #5c5fce;
+  box-shadow: 0 0 0 3px #ededfc;
+  animation: quick-chat-pulse 1.3s ease-in-out infinite;
+}
+@keyframes quick-chat-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.quickMessages {
+  display: flex;
+  min-height: 0;
+  max-height: min(56dvh, 540px);
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 15px 16px 7px;
+}
+.quickMessage {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.quickMessage[data-role='user'] {
+  justify-content: flex-end;
+}
+.quickUserBubble {
+  max-width: 84%;
+  padding: 8px 12px;
+  border-radius: 15px 15px 4px 15px;
+  color: #3f42a8;
+  background: #ededfc;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.quickAssistantAvatar {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(135deg, #6d70e4, #4f52bd);
+  box-shadow: 0 4px 10px rgba(92, 95, 206, 0.2);
+}
+.quickAssistantBody {
+  min-width: 0;
+  flex: 1;
+}
+.quickAssistantName {
+  margin: 0 0 2px;
+  color: #8b8d9d;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.quickTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 3px 0 5px;
+}
+.quickTool {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #686b7c;
+  background: #f1f2f7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.quickTool[data-ok='false'] {
+  color: #ad4a4a;
+  background: #fdf0f0;
+}
+.quickMessageContent {
+  color: #30323e;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.quickMessage[data-error='true'] .quickMessageContent {
+  color: #6d4a4a;
+}
+.quickThinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #8b8d9d;
+  font-size: 13px;
+}
+.quickThinking i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #a5a7b8;
+  animation: quick-chat-thinking 1.2s ease-in-out infinite;
+}
+.quickThinking i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.quickThinking i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes quick-chat-thinking {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+.quickCaret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  border-radius: 1px;
+  vertical-align: -0.18em;
+  background: #5c5fce;
+  animation: quick-chat-caret 0.85s steps(2, start) infinite;
+}
+@keyframes quick-chat-caret {
+  to {
+    visibility: hidden;
+  }
+}
+.quickMessageError {
+  display: block;
+  margin-top: 4px;
+  color: #b04a4a;
+  font-size: 11px;
+}
+#command.quickComposer {
+  flex: none;
+  padding: 9px 10px 9px 16px;
+  border-top: 1px solid #eef0f4;
+  color: #6c6f80;
+  background: #fff;
+}
+#command.quickComposer .quickComposerRow {
+  gap: 9px;
+}
+#command.quickComposer input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 8px 0;
+  color: #23242b;
+  background: transparent;
+  border-radius: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+#command.quickComposer input:focus {
+  border-color: transparent;
+}
+#command.quickComposer .primary {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+.quickNotice {
+  flex: none;
+  margin: 0 16px 11px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #5d6072;
+  background: #f3f4f9;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.quickNotice[data-status='error'] {
+  color: #b14444;
+  background: #fdf1f1;
+}
+@media (max-width: 560px) {
+  dialog.launcher.quickChat {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 16px;
+  }
+  .quickChatBody {
+    max-height: calc(100dvh - 16px);
+  }
+  .quickMessages {
+    max-height: min(54dvh, 460px);
+    padding: 12px 12px 6px;
+  }
+  #command.quickComposer {
+    padding-left: 13px;
+  }
+  .quickNotice {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quickLiveDot,
+  .quickThinking i,
+  .quickCaret {
+    animation: none;
+  }
+}

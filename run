@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$PWD/.venv/bin:$PATH"
+case "${1:-}" in
+ setup)
+  test "$(node -v)" = "v$(cat frontend/.nvmrc)"
+  test "$(npm -v)" = 12.2.3
+  test "$(python3 -c 'import platform;print(platform.python_version())')" = "$(cat backend/.python-version)"
+  if [[ ! -x .venv/bin/python ]]; then python3 -m venv .venv; fi
+  python -m pip install -r backend/requirements.lock -r backend/dev.lock
+  python -m pip check
+  (cd frontend && npm ci --no-audit --loglevel=error && node_modules/.bin/playwright install chromium)
+  ;;
+ check)
+  (cd frontend && npm run check && npm run build)
+  (cd backend && ruff check app tests offline.py && ruff format --check app tests offline.py && mypy app)
+  ;;
+ test)
+  (cd frontend && npm run coverage)
+  (cd backend && coverage run --source=app offline.py && coverage xml -o coverage.xml && coverage report --precision=2 --fail-under=89.65)
+  ;;
+ e2e) (cd frontend && npm run e2e) ;;
+ health)
+  (cd frontend && npm run health)
+  (cd backend && vulture app --min-confidence 90 && lint-imports)
+  ;;
+ verify) for task in check test e2e health; do ./run "$task"; done ;;
+ *) echo 'Usage: ./run setup|check|test|e2e|health|verify'; exit 2 ;;
+esac

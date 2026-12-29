@@ -1,0 +1,29 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: frontend/.nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: backend/.python-version
+      - run: npm install --global npm@12.2.3
+      - run: ./run setup
+      - run: frontend/node_modules/.bin/playwright install-deps chromium
+      - run: ./run verify
+      - uses: actions/upload-artifact@v6
+        with:
+          name: coverage
+          if-no-files-found: error
+          path: |
+            frontend/coverage/lcov.info
+            backend/coverage.xml

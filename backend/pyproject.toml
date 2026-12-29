@@ -1,0 +1,30 @@
+[project]
+name = "sekai-list-backend"
+version = "0.1.0"
+description = "sekai list 轻量化后端服务"
+requires-python = ">=3.11"
+dependencies = [
+  "cryptography>=45,<52",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "httpx2>=2.18,<3",
+  "mcp>=2.4,<3",
+  "openai-agents>=0.28,<0.29",
+  "pydantic-settings>=2.7,<3",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[project.optional-dependencies]
+test = ["httpx2>=2.18,<3"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I"]
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Adapters and business logic must not import web routes"
+type = "forbidden"
+source_modules = ["app.linear","app.linear_session","app.linear_mcp","app.dispatch"]
+forbidden_modules = ["app.main","app.linear_api","app.agent_api","app.dispatch_api"]
