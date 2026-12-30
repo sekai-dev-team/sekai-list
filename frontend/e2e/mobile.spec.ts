@@ -1,8 +1,12 @@
 import { test, expect } from '@playwright/test'
 test('login and edit mobile navigation', async ({ page }) => {
   const viewer = { id: 'demo', name: 'Demo', workspace_id: 'sandbox' }
-  await page.route('**/api/**', (route) => {
-    const key = new URL(route.request().url()).pathname.split('/').pop()!
+  const url = process.env.SEKAI_URL!
+  await page.route('**/*', (route) => {
+    const target = route.request().url()
+    if (!target.startsWith(url)) return route.abort()
+    if (!target.startsWith(url + 'api/')) return route.continue()
+    const key = new URL(target).pathname.split('/').pop()!
     const data: Record<string, unknown> = {
       login: { viewer, username: 'demo', token: 'fixture', expires_in: 3600 },
       viewer,
@@ -18,7 +22,7 @@ test('login and edit mobile navigation', async ({ page }) => {
       json: Array.isArray(data[key]) ? { [key]: data[key], has_next_page: false } : data[key],
     })
   })
-  await page.goto('/')
+  await page.goto(url)
   await page.locator('[autocomplete=username]').fill('demo')
   await page.locator('[type=password]').fill('example-only')
   await page.locator('button[type=submit]').click()

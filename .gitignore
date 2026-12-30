@@ -16,3 +16,4 @@ reports/
 *.log
 *.tsbuildinfo
 coverage.xml
+/.local/
