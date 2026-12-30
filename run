@@ -2,43 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$PWD/.venv/bin:$PATH"
-umask 077
-mkdir -p .local/tmp
-export TMPDIR="$PWD/.local/tmp" PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/browsers"
-if [[ ${1:-} != --isolated ]]; then
-  exec env -i PATH="$PATH" HOME="$PWD/.local" TMPDIR="$TMPDIR" \
-    PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" \
-    OPENAI_AGENTS_DISABLE_TRACING=1 ./run --isolated "$@"
-fi
-shift
 case "${1:-}" in
  setup)
   test "$(node -v)" = "v$(cat frontend/.nvmrc)"
   test "$(npm -v)" = 12.2.3
   test "$(python3 -c 'import platform;print(platform.python_version())')" = "$(cat backend/.python-version)"
-  exec 9>.local/setup.lock
-  flock 9
-  if [[ ! -x .venv/bin/python ]]; then python3 -m venv --without-pip .venv; fi
-  if ! python -m pip --version >/dev/null 2>&1; then
-    if python -c 'import ensurepip' 2>/dev/null; then
-      python -m ensurepip
-    else
-      # Minimal Ubuntu hosts may omit ensurepip.
-      wheel="$TMPDIR/pip-26.1.2-py3-none-any.whl"
-      curl -fsSL https://files.pythonhosted.org/packages/5d/95/6b5cb3461ea5673ba0995989746db58eb18b91b54dbf331e72f569540946/pip-26.1.2-py3-none-any.whl -o "$wheel"
-      echo "382ff9f685ee3bc25864f820aa50505825f10f5458ffff07e30a6d96e5715cab  $wheel" | sha256sum -c -
-      PYTHONPATH="$wheel" python -m pip install --no-index --ignore-installed "$wheel"
-      rm "$wheel"
-    fi
-  fi
+  if [[ ! -x .venv/bin/python ]]; then python3 -m venv .venv; fi
   python -m pip install -r backend/requirements.lock -r backend/dev.lock
   python -m pip check
-  (cd frontend && npm ci --no-audit --loglevel=error && node_modules/.bin/playwright install --only-shell chromium)
+  (cd frontend && npm ci --no-audit --loglevel=error && node_modules/.bin/playwright install chromium)
   ;;
- dev) exec python backend/dev.py ;;
  check)
   (cd frontend && npm run check && npm run build)
-  (cd backend && ruff check app tests offline.py dev.py && ruff format --check app tests offline.py dev.py && mypy app)
+  (cd backend && ruff check app tests offline.py && ruff format --check app tests offline.py && mypy app)
   ;;
  test)
   (cd frontend && npm run coverage)
@@ -50,5 +26,5 @@ case "${1:-}" in
   (cd backend && vulture app --min-confidence 90 && lint-imports)
   ;;
  verify) for task in check test e2e health; do ./run "$task"; done ;;
- *) echo 'Usage: ./run setup|dev|check|test|e2e|health|verify'; exit 2 ;;
+ *) echo 'Usage: ./run setup|check|test|e2e|health|verify'; exit 2 ;;
 esac
