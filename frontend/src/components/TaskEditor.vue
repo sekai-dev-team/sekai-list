@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoStatus from './GoStatus.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import DatePicker from './DatePicker.vue'
@@ -358,6 +359,7 @@ onMounted(() => {
                 <div class="bubble">{{ comment.text }}</div>
               </div>
             </article>
+            <GoStatus v-if="session.id" :id="session.id" />
             <p v-if="!comments.length" class="muted">还没有评论</p>
           </div>
           <div class="reply">

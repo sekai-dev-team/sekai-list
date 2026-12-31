@@ -773,3 +773,27 @@ export function linearErrorMessage(error: unknown): string {
   if (error.status >= 500) return 'Linear 服务暂时不可用。'
   return 'Linear 请求失败，请稍后重试。'
 }
+
+export interface ProjectBinding {
+  kind: string
+  source: string
+  branch: string
+}
+export function projectBinding(id: string, value?: ProjectBinding) {
+  return request<ProjectBinding>(
+    '/go/projects/' + encodeURIComponent(id),
+    value ? { method: 'PUT', body: JSON.stringify(value) } : undefined,
+  )
+}
+interface RunInfo {
+  queued: number
+  state: string
+  agent: string | null
+  started: number | null
+  ended: number | null
+  percent: number | null
+  phase: string | null
+}
+export function goActivity() {
+  return request<Record<string, RunInfo>>('/go/activity')
+}

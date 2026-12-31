@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from functools import partial
+from uuid import UUID
 
 import httpx
 from anyio import CapacityLimiter, to_thread
@@ -17,6 +18,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
+from app import go_store
 from app.linear import (
     Comment,
     Connection,
@@ -870,3 +872,26 @@ async def linear_create_comment(
         id=payload.id,
     )
     return CommentEnvelope(comment=_comment_out(comment))
+
+
+@router.get("/go/projects/{project}")
+def read_binding(
+    project: UUID, session: LinearSession = Depends(get_current_session)
+) -> go_store.Binding:
+    return go_store.binding(project, session)
+
+
+@router.put("/go/projects/{project}")
+def save_binding(
+    project: UUID,
+    value: go_store.Binding,
+    session: LinearSession = Depends(get_current_session),
+) -> go_store.Binding:
+    return go_store.binding(project, session, value)
+
+
+@router.get("/go/activity")
+def read_activity(
+    session: LinearSession = Depends(get_current_session),
+) -> dict[str, dict[str, object]]:
+    return go_store.activity(session)

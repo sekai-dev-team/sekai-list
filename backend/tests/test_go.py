@@ -1,0 +1,70 @@
+import os
+import sqlite3
+import subprocess
+import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from uuid import uuid4
+
+from fastapi import HTTPException
+
+from app.go_store import Binding, activity, binding
+from app.linear_session import LinearSession
+
+
+class GoTest(unittest.TestCase):
+    def test_owner_and_modes(self):
+        session = LinearSession("fixture", "org", "owner", "demo", 0)
+        key = uuid4()
+        with self.assertRaises(HTTPException):
+            binding(key, session)
+        with (
+            TemporaryDirectory() as tmp,
+            patch.dict(os.environ, GO_CONTROLLER_DB=tmp + "/db"),
+        ):
+            db = sqlite3.connect(tmp + "/db")
+            db.executescript("""CREATE TABLE controller(workspace,owner);
+            INSERT INTO controller VALUES('org','owner');
+            CREATE TABLE bindings(workspace,project,kind,source,branch,PRIMARY KEY(workspace,project));
+            CREATE TABLE jobs(i,state,agent,started,ended,percent,phase,created);
+            INSERT INTO jobs VALUES('a','complete','demo',1,2,85,'done',1);""")
+            db.close()
+            self.assertEqual(activity(session)["a"]["percent"], 85)
+            for other in [("other", "owner"), ("org", "viewer")]:
+                with self.assertRaises(HTTPException):
+                    activity(LinearSession("fixture", *other, "demo", 0))
+            self.assertEqual(binding(key, session), Binding())
+            value = Binding(kind="local", source=tmp, branch="dev")
+            self.assertEqual(binding(key, session, value).kind, "directory")
+            subprocess.run(["git", "init", "-q", "-b", "dev", tmp], check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    tmp,
+                    "-c",
+                    "user.name=Fixture",
+                    "-c",
+                    "user.email=test@example.org",
+                    "commit",
+                    "-qm",
+                    "fixture",
+                    "--allow-empty",
+                ],
+                check=True,
+            )
+            self.assertEqual(binding(key, session, value).kind, "git")
+            github = Binding(
+                kind="github", source="https://github.com/demo/sample", branch="dev"
+            )
+            binding(key, session, github)
+            self.assertEqual(binding(key, session), github)
+            for bad in [
+                Binding(kind="github", source="https://example.com"),
+                Binding(kind="local", source="."),
+                Binding(kind="bad"),
+                Binding(kind="git", source=tmp, branch="../bad"),
+            ]:
+                with self.assertRaises(HTTPException):
+                    binding(key, session, bad)
+            self.assertEqual(binding(key, session, Binding()), Binding())

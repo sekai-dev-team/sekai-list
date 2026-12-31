@@ -90,3 +90,20 @@ test('tab-only login leaves no remembered device credential', async () => {
   assert.equal(api.sessionToken(), null)
   assert.equal(tab.getItem('shixu.tab.v1'), null)
 })
+
+test('binding and activity use current account without caching paths', async () => {
+  const { api, tab, device } = await load()
+  await api.login('ada', 'private-password', 'login', 'unused-key', true)
+  const value = { kind: 'directory', source: '/fixture/local', branch: '' }
+  globalThis.fetch = async (url, init) => {
+    assert.equal(new Headers(init?.headers).get('X-Shixu-Session'), 'opaque')
+    if (String(url).endsWith('/activity')) return Response.json({})
+    assert.equal(url, '/api/v1/linear/go/projects/fixture')
+    if (init?.method) assert.deepEqual(JSON.parse(String(init.body)), value)
+    return Response.json(value)
+  }
+  assert.deepEqual(await api.projectBinding('fixture', value), value)
+  assert.deepEqual(await api.projectBinding('fixture'), value)
+  assert.deepEqual(await api.goActivity(), {})
+  assert.doesNotMatch(JSON.stringify([device, tab]), /fixture\/local/)
+})

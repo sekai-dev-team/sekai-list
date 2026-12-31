@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProjectSettings from './ProjectSettings.vue'
 import ViewDirectory from './ViewDirectory.vue'
 import { currentUsername, logout } from '../linear-api.ts'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -684,6 +685,7 @@ onMounted(() => {
             <Icon name="x" :n="18" />
           </button>
         </div>
+        <ProjectSettings />
         <div class="prefs">
           <label
             >开屏视图<select :value="data?.home" aria-label="开屏视图" @change="setHome">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoStatus from './GoStatus.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Icon from './Icon.vue'
 import PortIcon from './PortIcon.vue'
@@ -797,7 +798,9 @@ onUnmounted(() => {
               <StatusMark :state="statusOf(issue)" />
             </button>
             <div class="summary">
-              <button class="title" type="button" data-act="title">{{ issue.title }}</button>
+              <button class="title" type="button" data-act="title">
+                {{ issue.title }}<GoStatus :id="issue.id" />
+              </button>
               <button
                 v-if="shared"
                 class="ownerBtn"
