@@ -288,3 +288,59 @@ test('reverting to the original status before flushing sends no request', async 
   await store.flush()
   store.clearToast()
 })
+
+test('activity ignores stale reads and preserves editor drafts', async () => {
+  const item = { id: 'reply', body: 'result', created_at: '2026-01-01' }
+  const { store, calls } = await loadStore(({ url }) =>
+    Response.json({
+      has_next_page: false,
+      ...(url.includes('comments')
+        ? { comments: [item, item] }
+        : { issues: [{ ...baseIssue, state_id: 'state-progress' }] }),
+    }),
+  )
+  store.openEditor('issue-1')
+  const editor = store.state.editor
+  editor.reply = 'draft'
+  editor.stateId = 'state-done'
+  const sync = (valid: boolean) => store.syncActivity(['issue-1'], () => valid)
+  assert.equal(await sync(false), false)
+  assert.equal(store.getIssue('issue-1').comments.length, 0)
+  assert.equal(await sync(true), true)
+  assert.equal(store.getIssue('issue-1').comments.length, 1)
+  assert.equal(store.getIssue('issue-1').status, 'state-progress')
+  assert.equal(editor.stateId, 'state-done')
+  assert.equal(editor.reply, 'draft')
+  assert.ok(calls.every((c) => c.method === 'GET'))
+})
+
+test('activity skips writes in flight and follows untouched status', async () => {
+  const { store, calls } = await loadStore(() =>
+    Response.json({
+      has_next_page: false,
+      issues: [
+        { ...baseIssue, state_id: 'state-progress' },
+        { ...baseIssue, id: 'outside' },
+      ],
+      comments: [
+        { id: 'b', created_at: '2026-01-02' },
+        { id: 'a', created_at: '2026-01-01' },
+      ],
+    }),
+  )
+  const sync = (ids: string[]) => store.syncActivity(ids, () => true)
+  store.state.saving = true
+  assert.equal(await sync(['issue-1']), false)
+  store.state.saving = false
+  assert.equal(await sync([]), true)
+  assert.equal(calls.length, 0)
+  store.openEditor('issue-1')
+  assert.equal(await sync(['issue-1']), true)
+  assert.equal(store.state.editor.stateId, 'state-progress')
+  assert.equal(store.getIssue('issue-1').comments[0].id, 'a')
+  const pending = sync([])
+  store.state.editor = null
+  assert.equal(await pending, false)
+  store.state.linear = null
+  assert.equal(await sync([]), false)
+})

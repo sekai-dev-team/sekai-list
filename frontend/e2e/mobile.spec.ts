@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 test('login and edit mobile navigation', async ({ page }) => {
+  let running = true
+  const started = Math.floor(Date.now() / 1000) - 3
+  const result = { id: 'comment', body: '交付完成', created_at: '2026-01-01T00:00:00Z' }
   const viewer = { id: 'demo', name: 'Demo', workspace_id: 'sandbox' }
   await page.route('**/api/**', (route) => {
     const key = new URL(route.request().url()).pathname.split('/').pop()!
@@ -7,14 +10,18 @@ test('login and edit mobile navigation', async ({ page }) => {
       login: { viewer, username: 'demo', token: 'fixture', expires_in: 3600 },
       viewer,
       teams: [{ id: 'team', name: 'Team', key: 'DEV' }],
-      states: [{ id: 'todo', name: 'Todo', type: 'unstarted', color: '#aaaaaa' }],
+      states: [
+        { id: 'review', name: 'Review', type: 'started', color: '#334455' },
+        { id: 'todo', name: 'Todo', type: 'unstarted', color: '#aaaaaa' },
+      ],
       users: [],
       issues: [
         {
           id: 'demo-issue',
           identifier: 'DEV-1',
           title: 'Fixture issue',
-          state_id: 'todo',
+          due_date: null,
+          state_id: running ? 'todo' : 'review',
           team_id: 'team',
           labels: [],
           blocked_by_ids: [],
@@ -23,9 +30,15 @@ test('login and edit mobile navigation', async ({ page }) => {
           project_id: null,
         },
       ],
-      comments: [],
+      comments: running ? [] : [result, result],
       activity: {
-        'demo-issue': { agent: 'Demo', phase: 'In Review', started: 100, ended: 121, percent: 83 },
+        'demo-issue': {
+          agent: 'Demo',
+          phase: running ? '执行中' : 'In Review',
+          started,
+          ended: running ? null : started + 21,
+          percent: 83,
+        },
       },
       labels: [],
       projects: [{ id: 'project', name: 'Sandbox', color: null }],
@@ -44,6 +57,22 @@ test('login and edit mobile navigation', async ({ page }) => {
   await page.locator('[autocomplete=username]').fill('demo')
   await page.locator('[type=password]').fill('example-only')
   await page.locator('button[type=submit]').click()
+  const badge = page.locator('.go-status:visible').first()
+  await expect(badge).toContainText('执行中')
+  const initial = await badge.innerText()
+  await expect(badge).not.toHaveText(initial, { timeout: 2500 })
+  await page.getByText('Fixture issue', { exact: false }).first().click()
+  await page.locator('#reply').fill('保留草稿')
+  running = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.locator('#thread .bubble')).toHaveText(['交付完成'])
+  await expect(page.locator('#reply')).toHaveValue('保留草稿')
+  await expect(page.locator('#thread .go-status')).toContainText('21 秒')
+  await expect(page.locator('dialog [aria-label="状态 Review"]')).toBeVisible()
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForTimeout(1100)
+  await expect(page.locator('#thread .bubble')).toHaveCount(1)
+  await page.locator('dialog [aria-label="关闭"]').first().click()
   await expect(page.locator('.go-status:visible').first()).toContainText('21 秒')
   await page.getByRole('button', { name: '筛选标签', exact: true }).first().click()
   await page.getByRole('button', { name: '关闭筛选', exact: true }).last().click({ timeout: 3000 })

@@ -2074,6 +2074,36 @@ export async function saveEditor(): Promise<boolean> {
   }
 }
 
+// Apply only remote workflow fields and the thread. The editor owns all drafts.
+export async function syncActivity(changed: string[], valid: () => boolean) {
+  const runtime = state.linear
+  const editor = state.editor
+  const id = editor?.id
+  if (!runtime || state.saving) return false
+  const targets = new Map(changed.map((key) => [key, getIssue(key)?.status]))
+  const current = () => valid() && runtime === state.linear && !state.saving
+  const thread = id && getIssue(id)?.comments
+  const [comments, issues] = await Promise.all([
+    id && thread ? fetchComments(id) : [],
+    targets.size ? fetchIssues(runtime.team.id) : [],
+  ])
+  if (!current() || editor !== state.editor) return false
+  if (id && thread) {
+    const issue = getIssue(id)
+    if (issue?.comments !== thread) return false
+    const unique = new Map(comments.map((item) => [item.id, mapLinearComment(runtime, item)]))
+    issue.comments = [...unique.values()].sort((a, b) => a.at.localeCompare(b.at))
+  }
+  for (const item of issues) {
+    const issue = getIssue(item.id)
+    if (!issue || targets.get(item.id) !== issue.status || pendingStatusEdits.has(item.id)) continue
+    const status = mapLinearStatus(runtime, item)
+    if (editor?.id === item.id && editor.stateId === issue.status) editor.stateId = status.status
+    applyStatusState(issue, status)
+  }
+  return true
+}
+
 export async function sendEditorComment(): Promise<boolean> {
   const session = state.editor
   const data = state.data
