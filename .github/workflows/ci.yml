@@ -27,3 +27,13 @@ jobs:
           path: |
             frontend/coverage/lcov.info
             backend/coverage.xml
+      - uses: actions/upload-artifact@v6
+        if: github.repository == 'sekai-dev-team/sekai-list' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            backend/app/**/*.py
+            backend/requirements.lock
+            frontend/dist/

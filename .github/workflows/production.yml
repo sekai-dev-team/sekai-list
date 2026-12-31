@@ -1,27 +1,55 @@
 name: Production
-on: workflow_dispatch
+run-name: Production ${{ github.event.workflow_run.id || 'manual' }} ${{ github.event.workflow_run.head_sha || github.sha }}
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    branches: [dev]
+    types: [completed]
 permissions:
+  contents: read
   actions: read
   statuses: read
-concurrency:
-  group: production
-  cancel-in-progress: false
 jobs:
   release:
+    if: >-
+      github.repository == 'sekai-dev-team/sekai-list' &&
+      github.ref == 'refs/heads/dev' &&
+      github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_dispatch' && github.actor_id == '65606857') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.workflow_id == 472533800 &&
+        github.event.workflow_run.head_repository.id == 1516125145 &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'dev' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.actor.id == 65606857 &&
+        github.event.workflow_run.run_attempt == 1 &&
+        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    concurrency:
+      group: production
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
+      CI_ID: ${{ github.event.workflow_run.id }}
     steps:
-      - name: Require verified dev revision and wait for private approval
+      - name: Confirm current CI and wait for private deployment
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/dev
           api="repos/$GITHUB_REPOSITORY"
-          test "$(gh api "$api/actions/workflows/ci.yml/runs?event=push&branch=dev&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')" = success
+          ci=$(gh api "$api/actions/workflows/472533800/runs?event=push&branch=dev&per_page=1" --jq '.workflow_runs[0]')
+          jq -e --arg sha "$GITHUB_SHA" --arg id "$CI_ID" '
+            .head_sha == $sha and .head_repository.id == 1516125145 and
+            .conclusion == "success" and .actor.id == 65606857 and
+            .triggering_actor.id == 65606857 and
+            .run_attempt == 1 and ($id == "" or (.id|tostring) == $id)
+          ' <<< "$ci" >/dev/null
           context="production/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
           for i in {1..60}; do
-            state=$(gh api "$api/commits/$GITHUB_SHA/statuses" | jq -r --arg c "$context" 'map(select(.context==$c))[0].state')
+            test "$(gh api "$api/git/ref/heads/dev" --jq .object.sha)" = "$GITHUB_SHA"
+            state=$(gh api "$api/commits/$GITHUB_SHA/statuses" | jq -r --arg c "$context" 'map(select(.context==$c and .creator.id==65606857))[0].state')
             case "$state" in
               success) exit 0 ;;
               failure|error) exit 1 ;;
