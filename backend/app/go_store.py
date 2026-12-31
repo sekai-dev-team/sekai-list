@@ -9,6 +9,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from uuid import UUID
 
+import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
 
@@ -95,9 +96,39 @@ def controller(session: LinearSession) -> Iterator[sqlite3.Connection]:
         raise HTTPException(400, "Invalid binding") from None
 
 
+def remote(socket: str, session: LinearSession, **payload: object) -> dict:
+    # The private socket is forwarded over authenticated SSH. Never forward
+    # the Linear key, login token, or client-supplied identity.
+    try:
+        with httpx.Client(
+            transport=httpx.HTTPTransport(uds=socket), timeout=6
+        ) as client:
+            response = client.post(
+                "http://controller/query",
+                json=dict(
+                    workspace=session.workspace_id, owner=session.viewer_id, **payload
+                ),
+            )
+            if response.status_code in (400, 403):
+                raise HTTPException(response.status_code)
+            response.raise_for_status()
+            return response.json()
+    except (httpx.HTTPError, OSError, ValueError):
+        raise HTTPException(503, "Controller unavailable") from None
+
+
 def binding(
     project: UUID, session: LinearSession, value: Binding | None = None
 ) -> Binding:
+    if socket := os.getenv("GO_CONTROLLER_SOCKET"):
+        return Binding.model_validate(
+            remote(
+                socket,
+                session,
+                project=str(project),
+                value=value and value.model_dump(),
+            )
+        )
     with controller(session) as db:
         key = (session.workspace_id, str(project))
         if value is not None:
@@ -115,6 +146,8 @@ def binding(
 
 
 def activity(session: LinearSession) -> dict[str, dict[str, object]]:
+    if socket := os.getenv("GO_CONTROLLER_SOCKET"):
+        return remote(socket, session)
     with controller(session) as db:
         rows = db.execute("""SELECT i,state,agent,started,ended,percent,phase,queued FROM (
                 SELECT *,row_number() OVER(PARTITION BY i ORDER BY ended IS NULL DESC,

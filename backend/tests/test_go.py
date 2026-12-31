@@ -68,3 +68,29 @@ class GoTest(unittest.TestCase):
                 with self.assertRaises(HTTPException):
                     binding(key, session, bad)
             self.assertEqual(binding(key, session, Binding()), Binding())
+
+    def test_private_transport(self):
+        import httpx
+
+        session = LinearSession("secret", "org", "owner", "demo", 0)
+        with (
+            patch.dict(os.environ, GO_CONTROLLER_SOCKET="fixture"),
+            patch("app.go_store.httpx.Client") as client,
+        ):
+            post = client.return_value.__enter__.return_value.post
+            post.return_value.json.return_value = {}
+            self.assertEqual(activity(session), {})
+            self.assertEqual(
+                post.call_args.kwargs["json"], {"workspace": "org", "owner": "owner"}
+            )
+            key = uuid4()
+            self.assertEqual(binding(key, session, Binding()), Binding())
+            self.assertEqual(post.call_args.kwargs["json"]["project"], str(key))
+            post.return_value.status_code = 403
+            with self.assertRaises(HTTPException) as denied:
+                activity(session)
+            self.assertEqual(denied.exception.status_code, 403)
+            post.side_effect = httpx.ConnectError("offline")
+            with self.assertRaises(HTTPException) as offline:
+                activity(session)
+            self.assertEqual(offline.exception.status_code, 503)

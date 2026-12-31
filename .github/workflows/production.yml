@@ -1,0 +1,31 @@
+name: Production
+on: workflow_dispatch
+permissions:
+  actions: read
+  statuses: read
+concurrency:
+  group: production
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Require verified dev revision and wait for private approval
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/dev
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/actions/workflows/ci.yml/runs?event=push&branch=dev&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')" = success
+          context="production/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          for i in {1..60}; do
+            state=$(gh api "$api/commits/$GITHUB_SHA/statuses" | jq -r --arg c "$context" 'map(select(.context==$c))[0].state')
+            case "$state" in
+              success) exit 0 ;;
+              failure|error) exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1
