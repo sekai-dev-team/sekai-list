@@ -185,6 +185,7 @@ class DispatchPreviewTest(TestCase):
             "/api/v1/agent/sessions/{session_id}/stream",
             f"{linear}/status",
             f"{linear}/go/activity",
+            f"{linear}/go/events",
             f"{linear}/go/projects/{{project}}",
             f"{linear}/login",
             f"{linear}/register",

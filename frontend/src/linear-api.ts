@@ -786,6 +786,13 @@ export function projectBinding(id: string, value?: ProjectBinding) {
   )
 }
 interface RunInfo {
+  stage?: 'Queued' | 'Preparing' | 'Running' | 'Delivering' | 'Completed' | 'Failed'
+  command?: string
+  origin?: number
+  serverTime?: number
+  receipts?: Record<string, number>
+  retryable?: boolean
+  uncertain?: boolean
   queued: number
   state: string
   agent: string | null

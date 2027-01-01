@@ -94,3 +94,34 @@ class GoTest(unittest.TestCase):
             with self.assertRaises(HTTPException) as offline:
                 activity(session)
             self.assertEqual(offline.exception.status_code, 503)
+
+
+class StreamTest(unittest.IsolatedAsyncioTestCase):
+    async def test_stream_rechecks_owner(self):
+        from app.linear_api import activity_events
+
+        session = LinearSession("fixture", "org", "owner", "demo", 0)
+
+        async def lines():
+            for line in ["change", "heartbeat", "change"]:
+                yield line
+
+        with (
+            patch.dict(os.environ, GO_CONTROLLER_SOCKET="/fixture"),
+            patch(
+                "app.linear_api.get_current_session",
+                side_effect=[session, session, session, HTTPException(401)],
+            ),
+            patch("app.linear_api.httpx.AsyncClient") as client,
+        ):
+            from unittest.mock import MagicMock
+
+            client.return_value.__aenter__.return_value.stream = stream = MagicMock()
+            response = stream.return_value.__aenter__.return_value
+            response.aiter_lines = lines
+            response.raise_for_status = MagicMock()
+            result = await activity_events("fixture")
+            self.assertEqual(
+                [part async for part in result.body_iterator],
+                ["data: refresh\n\n", ": alive\n\n"],
+            )

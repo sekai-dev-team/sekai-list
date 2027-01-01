@@ -8,6 +8,7 @@ accepts a caller-supplied GraphQL document or field map.
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from functools import partial
 from uuid import UUID
@@ -15,7 +16,7 @@ from uuid import UUID
 import httpx
 from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from app import go_store
@@ -895,3 +896,37 @@ def read_activity(
     session: LinearSession = Depends(get_current_session),
 ) -> dict[str, dict[str, object]]:
     return go_store.activity(session)
+
+
+@router.get("/go/events")
+async def activity_events(
+    token: str = Depends(require_session_token),
+) -> StreamingResponse:
+    session = get_current_session(token)
+    socket = os.getenv("GO_CONTROLLER_SOCKET")
+    if not socket:
+        raise HTTPException(404)
+
+    async def changes() -> AsyncIterator[str]:
+        try:
+            transport = httpx.AsyncHTTPTransport(uds=socket)
+            async with (
+                httpx.AsyncClient(transport=transport, timeout=35) as client,
+                client.stream(
+                    "POST",
+                    "http://controller/events",
+                    json=dict(workspace=session.workspace_id, owner=session.viewer_id),
+                ) as response,
+            ):
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if line and get_current_session(token) == session:
+                        yield "data: refresh\n\n" if line == "change" else ": alive\n\n"
+        except (HTTPException, httpx.HTTPError, OSError):
+            return
+
+    return StreamingResponse(
+        changes(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

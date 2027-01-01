@@ -357,9 +357,10 @@ onMounted(() => {
               <div>
                 <small>{{ whoName(comment.author) }}　{{ commentTime(comment.at) }}</small>
                 <div class="bubble">{{ comment.text }}</div>
+                <GoStatus v-if="session.id" :id="session.id" :reply-id="comment.id" />
               </div>
             </article>
-            <GoStatus v-if="session.id" :id="session.id" />
+            <GoStatus v-if="session.id" :id="session.id" detail />
             <p v-if="!comments.length" class="muted">还没有评论</p>
           </div>
           <div class="reply">

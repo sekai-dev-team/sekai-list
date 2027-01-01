@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 test('login and edit mobile navigation', async ({ page }) => {
   let running = true
+  let failed = false,
+    uncertain = false
   const started = Math.floor(Date.now() / 1000) - 3
   const result = { id: 'comment', body: '交付完成', created_at: '2026-01-01T00:00:00Z' }
   const viewer = { id: 'demo', name: 'Demo', workspace_id: 'sandbox' }
@@ -30,11 +32,16 @@ test('login and edit mobile navigation', async ({ page }) => {
           project_id: null,
         },
       ],
-      comments: running ? [] : [result, result],
+      comments: failed ? [{ ...result, id: 'cmd', body: '/go 再试' }] : running ? [] : [result, result],
       activity: {
         'demo-issue': {
           agent: 'Demo',
-          phase: running ? '执行中' : 'In Review',
+          command: 'cmd',
+          retryable: failed && !uncertain,
+          uncertain,
+          stage: failed ? 'Failed' : running ? 'Running' : 'Completed',
+          origin: started,
+          receipts: running ? {} : { comment: 21 },
           started,
           ended: running ? null : started + 21,
           percent: 83,
@@ -58,7 +65,7 @@ test('login and edit mobile navigation', async ({ page }) => {
   await page.locator('[type=password]').fill('example-only')
   await page.locator('button[type=submit]').click()
   const badge = page.locator('.go-status:visible').first()
-  await expect(badge).toContainText('执行中')
+  await expect(badge).toContainText('正在执行')
   const initial = await badge.innerText()
   await expect(badge).not.toHaveText(initial, { timeout: 2500 })
   await page.getByText('Fixture issue', { exact: false }).first().click()
@@ -67,13 +74,28 @@ test('login and edit mobile navigation', async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(page.locator('#thread .bubble')).toHaveText(['交付完成'])
   await expect(page.locator('#reply')).toHaveValue('保留草稿')
-  await expect(page.locator('#thread .go-status')).toContainText('21 秒')
+  await expect(page.locator('#thread .go-receipt')).toContainText('21 秒')
   await expect(page.locator('dialog [aria-label="状态 Review"]')).toBeVisible()
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await page.waitForTimeout(1100)
   await expect(page.locator('#thread .bubble')).toHaveCount(1)
+  failed = true
+  await page.locator('#reply').fill('')
+  await page.context().setOffline(true)
+  await page.context().setOffline(false)
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await page.getByRole('button', { name: '重试（填入草稿）' }).click()
+  await expect(page.locator('#reply')).toHaveValue('/go 再试')
+  uncertain = true
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.locator('#thread .go-status')).toContainText('请勿重复发送')
+  await expect(page.getByRole('button', { name: '重试（填入草稿）' })).toHaveCount(0)
+  failed = uncertain = false
+  await page.locator('#reply').fill('')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.locator('#thread .go-receipt')).toContainText('21 秒')
   await page.locator('dialog [aria-label="关闭"]').first().click()
-  await expect(page.locator('.go-status:visible').first()).toContainText('21 秒')
+  await expect(page.locator('.go-status:visible')).toHaveCount(0)
   await page.getByRole('button', { name: '筛选标签', exact: true }).first().click()
   await page.getByRole('button', { name: '关闭筛选', exact: true }).last().click({ timeout: 3000 })
   await page.getByLabel('全部视图', { exact: true }).click({ timeout: 6000 })
